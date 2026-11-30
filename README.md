@@ -24,6 +24,12 @@ AD371 Week 07 assignment: a Node.js/Express service that uses the **Cache-Aside*
 
 ## Architecture
 
+<p align="center">
+  <img src="docs/architecture.png" alt="Architecture: Client (Browser / Autocannon) → Kubernetes Service (load balancing) → App Pods 1–2 plus Pods 3–6 on demand (HPA: 2–6 replicas, 50% CPU target) → Shared Redis Cache (Cache-Aside, TTL 60 seconds)" width="520">
+</p>
+
+The detailed diagram below (Mermaid) adds the in-cluster load-test Job, metrics-server, and the internal-only Redis Service:
+
 ```mermaid
 flowchart LR
     user["Browser / Autocannon<br/>(your machine)"]
@@ -71,6 +77,7 @@ Every response carries `X-Instance: <pod name>` so you can see which replica ans
 │   ├── redisCache.js      # node-redis client wrapper (no offline queue, reconnect back-off)
 │   ├── compute.js         # bounded CPU-intensive work
 │   └── config.js          # environment-variable configuration
+├── docs/architecture.png  # architecture diagram used in this README
 ├── public/                # browser dashboard (index.html, dashboard.js, styles.css)
 ├── tests/app.test.js      # automated tests (node:test + supertest)
 ├── scripts/
