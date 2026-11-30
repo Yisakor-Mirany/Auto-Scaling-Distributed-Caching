@@ -1,0 +1,16 @@
+# ClusterIP = reachable ONLY from inside the cluster. Redis is never exposed
+# outside Kubernetes. App pods reach it at redis://redis:6379 via cluster DNS.
+apiVersion: v1
+kind: Service
+metadata:
+  name: redis
+  labels:
+    app: redis
+spec:
+  type: ClusterIP
+  selector:
+    app: redis
+  ports:
+    - name: redis
+      port: 6379
+      targetPort: redis

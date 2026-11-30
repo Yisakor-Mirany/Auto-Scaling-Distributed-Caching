@@ -1,0 +1,53 @@
+# In-cluster cache latency test. Runs INSIDE Kubernetes and targets the
+# ClusterIP of the cache-app Service, so kube-proxy spreads connections across
+# all ready pods (unlike kubectl port-forward, which pins one pod).
+#
+# Build the image first (see README):  docker build --target loadtest -t cache-app-loadtest:1.0 .
+# Run:     kubectl apply -f k8s/loadtest/cache-load-job.yaml
+# Logs:    kubectl logs -f job/cache-load
+# Re-run:  kubectl delete job cache-load && kubectl apply -f k8s/loadtest/cache-load-job.yaml
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: cache-load
+spec:
+  backoffLimit: 0
+  ttlSecondsAfterFinished: 900
+  template:
+    metadata:
+      labels:
+        app: cache-load
+    spec:
+      restartPolicy: Never
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: autocannon
+          image: cache-app-loadtest:1.0
+          imagePullPolicy: IfNotPresent
+          args:
+            - scripts/load-cache.js
+            - --url
+            - http://cache-app
+            - --connections
+            - "20"
+            - --duration
+            - "30"
+            - --keys
+            - "20"
+            - --reconnect-rate
+            - "50"
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              cpu: "1"
+              memory: 256Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
