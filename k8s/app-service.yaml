@@ -1,0 +1,19 @@
+# NodePort so the app can be reached from your machine with
+#   minikube service cache-app --url
+# Traffic entering through the Service is load-balanced across all READY pods
+# by kube-proxy (per TCP connection). Inside the cluster use http://cache-app.
+apiVersion: v1
+kind: Service
+metadata:
+  name: cache-app
+  labels:
+    app: cache-app
+spec:
+  type: NodePort
+  selector:
+    app: cache-app
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
+      nodePort: 30080

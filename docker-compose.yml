@@ -1,0 +1,35 @@
+# Optional local testing (not required for the Kubernetes part).
+#   docker compose up --build
+#   open http://localhost:3000
+# Two app containers share ONE Redis, which demonstrates that a value cached by
+# app1 is a HIT on app2. Ports: app1 -> 3000, app2 -> 3001.
+services:
+  redis:
+    image: redis:7.4-alpine
+    command: ["redis-server", "--save", "", "--appendonly", "no", "--maxmemory", "64mb", "--maxmemory-policy", "allkeys-lru"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+    # No "ports:" on purpose: Redis is reachable only on the compose network.
+
+  app1: &app
+    build: .
+    image: cache-app:1.0
+    environment:
+      REDIS_URL: redis://redis:6379
+      POD_NAME: app1
+    ports:
+      - "3000:3000"
+    depends_on:
+      redis:
+        condition: service_healthy
+
+  app2:
+    <<: *app
+    environment:
+      REDIS_URL: redis://redis:6379
+      POD_NAME: app2
+    ports:
+      - "3001:3000"

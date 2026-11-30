@@ -1,0 +1,22 @@
+# Dependencies
+node_modules/
+
+# Logs
+npm-debug.log*
+*.log
+
+# Environment / secrets
+.env
+.env.*
+
+# Test / coverage output
+coverage/
+
+# Load-test output
+results/
+
+# OS / editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

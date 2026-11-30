@@ -1,0 +1,93 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: cache-app
+  labels:
+    app: cache-app
+spec:
+  # Initial replica count. After the HPA is created it owns the replica count.
+  # Note: re-running "kubectl apply" on this file resets replicas to 2 until the
+  # HPA corrects it on its next sync (~15 s).
+  replicas: 2
+  selector:
+    matchLabels:
+      app: cache-app
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+  template:
+    metadata:
+      labels:
+        app: cache-app
+    spec:
+      terminationGracePeriodSeconds: 30
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000   # "node" user in the official Node image
+        runAsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: cache-app
+          # Built locally and loaded into Minikube (see README). Not pulled from a registry.
+          image: cache-app:1.0
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 3000
+          env:
+            - name: PORT
+              value: "3000"
+            - name: REDIS_URL
+              value: redis://redis:6379
+            - name: CACHE_TTL_SECONDS
+              value: "60"
+            - name: EXPENSIVE_DELAY_MS
+              value: "500"
+            - name: REDIS_COMMAND_TIMEOUT_MS
+              value: "250"
+            # Downward API: expose the pod name so X-Instance identifies the replica.
+            - name: POD_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name
+          # The HPA computes CPU utilisation as a percentage of the REQUEST
+          # (50% of 100m = 50m). The limit lets a pod burst to 500m under load.
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              cpu: 500m
+              memory: 256Mi
+          readinessProbe:
+            httpGet:
+              path: /ready
+              port: http
+            initialDelaySeconds: 3
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 3
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: http
+            initialDelaySeconds: 10
+            periodSeconds: 10
+            # Generous: /api/compute is CPU-bound and briefly delays the event
+            # loop under heavy load; we do not want healthy pods restarted.
+            timeoutSeconds: 5
+            failureThreshold: 6
+          lifecycle:
+            preStop:
+              # Give the Service time to remove this pod from its endpoints
+              # before SIGTERM, so in-flight scale-down causes no failed requests.
+              exec:
+                command: ["sleep", "5"]
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]

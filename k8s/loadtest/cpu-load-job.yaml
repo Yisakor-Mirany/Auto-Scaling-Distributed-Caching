@@ -1,0 +1,53 @@
+# In-cluster CPU load generator. Runs INSIDE Kubernetes and targets the
+# ClusterIP of the cache-app Service, so kube-proxy spreads connections across
+# all ready pods (unlike kubectl port-forward, which pins one pod).
+#
+# Build the image first (see README):  docker build --target loadtest -t cache-app-loadtest:1.0 .
+# Run:     kubectl apply -f k8s/loadtest/cpu-load-job.yaml
+# Logs:    kubectl logs -f job/cpu-load
+# Re-run:  kubectl delete job cpu-load && kubectl apply -f k8s/loadtest/cpu-load-job.yaml
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: cpu-load
+spec:
+  backoffLimit: 0
+  ttlSecondsAfterFinished: 900
+  template:
+    metadata:
+      labels:
+        app: cpu-load
+    spec:
+      restartPolicy: Never
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: autocannon
+          image: cache-app-loadtest:1.0
+          imagePullPolicy: IfNotPresent
+          args:
+            - scripts/load-cpu.js
+            - --url
+            - http://cache-app
+            - --connections
+            - "20"
+            - --duration
+            - "180"
+            - --iterations
+            - "20000"
+            - --reconnect-rate
+            - "20"
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              cpu: "1"
+              memory: 256Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
